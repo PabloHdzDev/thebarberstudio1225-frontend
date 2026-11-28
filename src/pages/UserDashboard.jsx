@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../api';
-import { formatoHora12 } from '../utils/tiempo';
+import { ZONA, diaDe, horaDe, hora12EnGuadalajara, relojDesfasado } from '../utils/guadalajara';
 import {
   FaScissors, FaCalendarDay, FaClock, FaX, FaTrash, FaPen,
   FaArrowLeft, FaStar, FaGift, FaCheck, FaLock,
@@ -65,10 +65,11 @@ function UserDashboard() {
   };
 
   const abrirModalReprogramar = (cita) => {
-    const date = new Date(cita.fechaHora);
-    const localISO = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     setCitaAEditar(cita);
-    setForm({ fechaHora: localISO, notas: cita.notas || '' });
+    setForm({
+      fechaHora: `${diaDe(cita.fechaHora)}T${horaDe(cita.fechaHora)}`,
+      notas: cita.notas || '',
+    });
     setModalAbierto(true);
   };
 
@@ -76,7 +77,7 @@ function UserDashboard() {
     e.preventDefault();
     try {
       await api.put(`/citas/${citaAEditar._id}`, {
-        fechaHora: new Date(form.fechaHora).toISOString(),
+        fechaHora: new Date(`${form.fechaHora}:00-06:00`).toISOString(),
         notas: form.notas
       });
       alert('¡Cita reprogramada con éxito!');
@@ -212,7 +213,7 @@ function UserDashboard() {
                   <div key={cita._id} className="bg-white p-6 rounded-2xl shadow-sm border-l-4 border-dorado">
                     <div className="flex justify-between items-start mb-4">
                       <span className="bg-dorado/10 text-dorado px-3 py-1 rounded-full text-[10px] font-black uppercase">
-                        {new Date(cita.fechaHora).toLocaleDateString('es-MX')} — {formatoHora12(cita.fechaHora)}
+                        {new Date(cita.fechaHora).toLocaleDateString('es-MX', { timeZone: ZONA })} — {hora12EnGuadalajara(cita.fechaHora)}
                       </span>
                       {!editable && <span className="text-[10px] font-black text-red-500 uppercase">Bloqueada</span>}
                     </div>
@@ -258,7 +259,7 @@ function UserDashboard() {
                   <div>
                     <div className="flex justify-between items-start mb-2">
                       <span className="text-gray-400 text-[10px] font-black uppercase">
-                        {new Date(cita.fechaHora).toLocaleDateString()}
+                        {new Date(cita.fechaHora).toLocaleDateString('es-MX', { timeZone: ZONA })}
                       </span>
                       {cita.estado === 'completada' && (
                         <span className="text-[9px] font-black uppercase text-green-600 bg-green-50 px-2 py-0.5 rounded-full">✓ Completada</span>
@@ -288,7 +289,9 @@ function UserDashboard() {
               <h2 className="text-2xl font-black text-negro-barber mb-6 tracking-tighter uppercase italic">Reprogramar</h2>
               <form onSubmit={confirmarCambio} className="space-y-4">
                 <div>
-                  <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Nuevo Horario</label>
+                  <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest">
+                    Nuevo Horario{relojDesfasado() && <span className="normal-case tracking-normal font-bold text-gray-300"> · hora de Guadalajara</span>}
+                  </label>
                   <input type="datetime-local" required value={form.fechaHora} onChange={(e) => setForm({ ...form, fechaHora: e.target.value })} className="w-full mt-1 p-4 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-dorado focus:outline-none font-bold" />
                 </div>
                 <div>

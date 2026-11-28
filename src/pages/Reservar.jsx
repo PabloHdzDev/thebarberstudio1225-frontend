@@ -5,6 +5,10 @@ import api from '../api';
 import { registrarReservaCita } from '../analytics';
 import { formatoHora12 } from '../utils/tiempo';
 import { cierreDelDia, rangoLegible } from '../utils/cierres';
+import {
+  instanteEnGuadalajara, hoyEnGuadalajara, diaSemanaEnGuadalajara,
+  aMinutos, aHHMM, relojDesfasado,
+} from '../utils/guadalajara';
 
 function Reservar() {
   const { id } = useParams();
@@ -77,8 +81,7 @@ function Reservar() {
       setMensaje({ texto: '', tipo: '' });
 
       try {
-        const diaSemana = new Date(`${fecha}T12:00:00`).getDay();
-        const horario = horarioSemanal[diaSemana];
+        const horario = horarioSemanal[diaSemanaEnGuadalajara(fecha)];
 
         if (!horario || !horario.abierto) {
           setMensaje({ texto: 'La barbería no abre este día. Elige otra fecha.', tipo: 'error' });
@@ -100,30 +103,24 @@ function Reservar() {
         });
         const bloquesOcupados = res.data;
 
+        // Las horas se calculan en minutos del día de Guadalajara y sólo se
+        // convierten a instante para comparar: así el celular del cliente,
+        // esté en la zona que esté, ve y reserva la hora de la barbería.
         const horariosDisponibles = [];
         const ahora = new Date();
+        const duracionMin = servicio.duracionMinutos;
+        const cierreMin = aMinutos(horario.cierre);
 
-        let tiempoActual = new Date(`${fecha}T${horario.apertura}:00`);
-        const tiempoCierre = new Date(`${fecha}T${horario.cierre}:00`);
-        const duracionMs = servicio.duracionMinutos * 60000;
+        for (let min = aMinutos(horario.apertura); min + duracionMin <= cierreMin; min += duracionMin) {
+          const inicio = instanteEnGuadalajara(fecha, aHHMM(min));
+          const fin = new Date(inicio.getTime() + duracionMin * 60000);
+          const faltanHoras = (inicio - ahora) / (1000 * 60 * 60);
 
-        while (tiempoActual.getTime() + duracionMs <= tiempoCierre.getTime()) {
-          const finDelTurnoPosible = new Date(tiempoActual.getTime() + duracionMs);
-          const diferenciaHoras = (tiempoActual - ahora) / (1000 * 60 * 60);
+          const hayChoque = bloquesOcupados.some(bloque => (
+            inicio < new Date(bloque.end) && fin > new Date(bloque.start)
+          ));
 
-          const hayChoque = bloquesOcupados.some(bloque => {
-            const ocupadoInicio = new Date(bloque.start).getTime();
-            const ocupadoFin = new Date(bloque.end).getTime();
-            return (tiempoActual.getTime() < ocupadoFin && finDelTurnoPosible.getTime() > ocupadoInicio);
-          });
-
-          if (diferenciaHoras >= 1 && !hayChoque) {
-            const horasStr = tiempoActual.getHours().toString().padStart(2, '0');
-            const minutosStr = tiempoActual.getMinutes().toString().padStart(2, '0');
-            horariosDisponibles.push(`${horasStr}:${minutosStr}`);
-          }
-
-          tiempoActual = new Date(tiempoActual.getTime() + duracionMs);
+          if (faltanHoras >= 1 && !hayChoque) horariosDisponibles.push(aHHMM(min));
         }
 
         setHorariosDinamicos(horariosDisponibles);
@@ -144,7 +141,7 @@ function Reservar() {
   const manejarEnvio = async (e) => {
     e.preventDefault();
     
-    const fechaSeleccionada = new Date(`${fecha}T${hora}:00`);
+    const fechaSeleccionada = instanteEnGuadalajara(fecha, hora);
     const ahora = new Date();
     const diferenciaHoras = (fechaSeleccionada - ahora) / (1000 * 60 * 60);
 
@@ -215,7 +212,7 @@ function Reservar() {
             <input 
               type="date" 
               required
-              min={new Date().toISOString().split('T')[0]}
+              min={hoyEnGuadalajara()}
               value={fecha}
               onChange={manejarCambioFecha}
               className="w-full border-2 border-gray-100 p-4 rounded-xl focus:border-dorado focus:outline-none transition-colors bg-gray-50 font-bold"
@@ -233,6 +230,11 @@ function Reservar() {
               <label className="flex items-center gap-2 text-negro-barber font-black text-xs uppercase tracking-widest mb-3">
                 <FaClock className="text-dorado" /> Selecciona la hora
               </label>
+              {relojDesfasado() && (
+                <p className="-mt-2 mb-3 text-[11px] text-gray-500">
+                  Las horas son de Guadalajara, que no es la hora de tu dispositivo.
+                </p>
+              )}
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {horariosDinamicos.map(h => (
                   <button
