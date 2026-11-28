@@ -18,6 +18,7 @@ import { enlaceWhatsApp, tieneWhatsApp } from '../utils/whatsapp';
 import CalendarioAgenda from '../components/calendario/CalendarioAgenda';
 import PanelCita from '../components/calendario/PanelCita';
 import PanelPrecios from '../components/PanelPrecios';
+import PanelCierres from '../components/PanelCierres';
 import SelectorCategorias from '../components/SelectorCategorias';
 import { categoriasDe, categoriasDeElemento, tieneCambioProgramado, fechaLarga } from '../utils/catalogo';
 
@@ -70,6 +71,8 @@ function BarberDashboard() {
   // Copia propia del horario para el calendario: la pestaña Horarios edita la
   // suya en borrador y no debe mover el sombreado hasta que se guarde
   const [horariosAgenda, setHorariosAgenda] = useState([]);
+  // Vacaciones y cierres, para pintarlos en el calendario de la agenda
+  const [cierresAgenda, setCierresAgenda] = useState([]);
 
   // Ambas listas dependen de tabActiva, así que se declaran después de él.
 
@@ -248,10 +251,15 @@ function BarberDashboard() {
 
   useEffect(() => { cargarDatos(); }, [tabActiva]);
 
+  const cargarCierres = () => api.get('/cierres')
+    .then(res => setCierresAgenda(res.data))
+    .catch(() => {});
+
   useEffect(() => {
     api.get('/horarios')
       .then(res => setHorariosAgenda(res.data))
       .catch(() => {});
+    cargarCierres();
   }, []);
 
   const guardarItem = async (e) => {
@@ -975,8 +983,8 @@ function BarberDashboard() {
 
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8 pt-6 border-t border-gray-100">
                     <p className="text-xs text-gray-400">
-                      Para cerrar un día puntual (una fiesta, una urgencia), crea un evento
-                      que cubra la jornada en Google Calendar.
+                      Para cerrar días sueltos o irte de vacaciones, usa
+                      &quot;Vacaciones y cierres&quot; aquí abajo.
                     </p>
                     <button
                       onClick={guardarHorarios}
@@ -989,6 +997,8 @@ function BarberDashboard() {
                 </>
               )}
             </div>
+
+            <PanelCierres onAviso={mostrarNotificacion} onCambio={cargarCierres} />
           </div>
         )}
 
@@ -1071,6 +1081,7 @@ function BarberDashboard() {
         {tabActiva === 'citas' && vistaAgenda === 'calendario' && (
           <CalendarioAgenda
             horarios={horariosAgenda}
+            cierres={cierresAgenda}
             version={versionCalendario}
             onNuevaCita={abrirModalNuevaCita}
             onReprogramar={prepararEdicionCita}

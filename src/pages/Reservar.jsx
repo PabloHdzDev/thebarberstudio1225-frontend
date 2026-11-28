@@ -4,6 +4,7 @@ import { FaCalendarDays, FaClock, FaArrowLeft, FaPen, FaGift } from 'react-icons
 import api from '../api';
 import { registrarReservaCita } from '../analytics';
 import { formatoHora12 } from '../utils/tiempo';
+import { cierreDelDia, rangoLegible } from '../utils/cierres';
 
 function Reservar() {
   const { id } = useParams();
@@ -20,6 +21,8 @@ function Reservar() {
 
   // Horario de la barbería, configurable por el barbero desde su panel
   const [horarioSemanal, setHorarioSemanal] = useState(null);
+  // Vacaciones y cierres: días en los que no se toman citas
+  const [cierres, setCierres] = useState([]);
 
   useEffect(() => {
     if (!localStorage.getItem('token')) navigate('/login');
@@ -52,6 +55,10 @@ function Reservar() {
       }
     };
     cargarHorarios();
+
+    api.get('/cierres')
+      .then(res => setCierres(res.data))
+      .catch(err => console.error('Error al cargar cierres:', err));
   }, []);
 
   const manejarCambioFecha = (e) => {
@@ -75,6 +82,15 @@ function Reservar() {
 
         if (!horario || !horario.abierto) {
           setMensaje({ texto: 'La barbería no abre este día. Elige otra fecha.', tipo: 'error' });
+          return;
+        }
+
+        const cierre = cierreDelDia(cierres, fecha);
+        if (cierre) {
+          setMensaje({
+            texto: `Cerrado ${rangoLegible(cierre)}${cierre.motivo ? ` por ${cierre.motivo}` : ''}. Elige otra fecha.`,
+            tipo: 'error',
+          });
           return;
         }
 
@@ -123,7 +139,7 @@ function Reservar() {
     };
 
     generarHorarios();
-  }, [fecha, servicio, horarioSemanal]);
+  }, [fecha, servicio, horarioSemanal, cierres]);
 
   const manejarEnvio = async (e) => {
     e.preventDefault();

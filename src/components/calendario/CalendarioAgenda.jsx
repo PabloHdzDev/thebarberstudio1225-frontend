@@ -10,6 +10,7 @@ import {
   NOMBRES_DIA, NOMBRES_DIA_CORTO, NOMBRES_MES,
 } from '../../utils/tiempo';
 import { enlaceWhatsApp, tieneWhatsApp } from '../../utils/whatsapp';
+import { cierreDelDia } from '../../utils/cierres';
 import {
   ALTO_HORA, PIXELES_POR_MINUTO, rangoVisible, distribuirCitas, minutosDesdeY,
 } from './disposicion';
@@ -177,7 +178,7 @@ function FichaCita({ cita, ancla, esMovil, onCerrar, onReprogramar, onEliminar }
 }
 
 // ── Calendario ─────────────────────────────────────────────────────────────
-function CalendarioAgenda({ horarios, version = 0, onNuevaCita, onReprogramar, onEliminar }) {
+function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, onReprogramar, onEliminar }) {
   const esMovil = useEsMovil();
   const [fechaBase, setFechaBase] = useState(() => new Date());
   // Cada respuesta guarda a qué consulta pertenece: así "cargando" se deduce
@@ -376,11 +377,24 @@ function CalendarioAgenda({ horarios, version = 0, onNuevaCita, onReprogramar, o
         </div>
       )}
 
-      {esMovil && horarioPorDia[fechaBase.getDay()]?.abierto === false && (
-        <p className="px-4 py-2.5 bg-red-50 text-red-600 text-xs font-black uppercase tracking-widest text-center border-b border-red-100">
-          La barbería no abre este día
-        </p>
-      )}
+      {esMovil && (() => {
+        const cierre = cierreDelDia(cierres, claveDia(fechaBase));
+        if (cierre) {
+          return (
+            <p className="px-4 py-2.5 bg-dorado/15 text-dorado-hover text-xs font-black uppercase tracking-widest text-center border-b border-dorado/30">
+              Cerrado{cierre.motivo ? `: ${cierre.motivo}` : ' por vacaciones'}
+            </p>
+          );
+        }
+        if (horarioPorDia[fechaBase.getDay()]?.abierto === false) {
+          return (
+            <p className="px-4 py-2.5 bg-red-50 text-red-600 text-xs font-black uppercase tracking-widest text-center border-b border-red-100">
+              La barbería no abre este día
+            </p>
+          );
+        }
+        return null;
+      })()}
 
       {/* ── Rejilla ── */}
       <div className="relative">
@@ -417,6 +431,7 @@ function CalendarioAgenda({ horarios, version = 0, onNuevaCita, onReprogramar, o
             {!esMovil && dias.map((d) => {
               const hoy = mismoDia(d, ahora);
               const h = horarioPorDia[d.getDay()];
+              const cierre = cierreDelDia(cierres, claveDia(d));
               return (
                 <div key={`cab-${claveDia(d)}`} className="sticky top-0 z-10 bg-white border-b border-l border-gray-100 px-2 py-3 text-center">
                   <p className={`text-[10px] font-black uppercase tracking-widest ${hoy ? 'text-dorado' : 'text-gray-400'}`}>
@@ -427,7 +442,11 @@ function CalendarioAgenda({ horarios, version = 0, onNuevaCita, onReprogramar, o
                   }`}>
                     {d.getDate()}
                   </p>
-                  {h && !h.abierto && (
+                  {cierre ? (
+                    <p className="text-[9px] font-black uppercase tracking-widest text-dorado-hover mt-1 truncate" title={cierre.motivo || 'Cerrado'}>
+                      {cierre.motivo || 'Cerrado'}
+                    </p>
+                  ) : h && !h.abierto && (
                     <p className="text-[9px] font-black uppercase tracking-widest text-red-400 mt-1">Cerrado</p>
                   )}
                 </div>
@@ -449,7 +468,7 @@ function CalendarioAgenda({ horarios, version = 0, onNuevaCita, onReprogramar, o
             {dias.map((d) => {
               const k = claveDia(d);
               const h = horarioPorDia[d.getDay()];
-              const cerrado = h && !h.abierto;
+              const cerrado = (h && !h.abierto) || Boolean(cierreDelDia(cierres, k));
               const apertura = h ? hhmmAMinutos(h.apertura) : horaInicio * 60;
               const cierre = h ? hhmmAMinutos(h.cierre) : horaFin * 60;
               const antesDeAbrir = Math.max(0, (apertura - horaInicio * 60) * PIXELES_POR_MINUTO);
