@@ -7,6 +7,7 @@ import api from '../../api';
 import {
   formatoHora12, horaCorta, claveDia, mismoDia, inicioSemana, sumarDias,
   minutosDelDia, hhmmAMinutos, etiquetaDuracion,
+  anclaDia, diaSemanaDe, numeroDia, mesDe, anioDe, fechaEnMinutos,
   NOMBRES_DIA, NOMBRES_DIA_CORTO, NOMBRES_MES,
 } from '../../utils/tiempo';
 import { enlaceWhatsApp, tieneWhatsApp } from '../../utils/whatsapp';
@@ -120,7 +121,7 @@ function FichaCita({ cita, ancla, esMovil, onCerrar, onReprogramar, onEliminar }
               <FaClock className="text-dorado shrink-0" aria-hidden="true" />
               <dd>
                 <span className="font-bold text-negro-barber">
-                  {NOMBRES_DIA[inicio.getDay()]} {inicio.getDate()} de {NOMBRES_MES[inicio.getMonth()].toLowerCase()}
+                  {NOMBRES_DIA[diaSemanaDe(inicio)]} {numeroDia(inicio)} de {NOMBRES_MES[mesDe(inicio)].toLowerCase()}
                 </span>
                 <br />
                 {formatoHora12(inicio)} – {formatoHora12(fin)}
@@ -180,7 +181,8 @@ function FichaCita({ cita, ancla, esMovil, onCerrar, onReprogramar, onEliminar }
 // ── Calendario ─────────────────────────────────────────────────────────────
 function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, onReprogramar, onEliminar }) {
   const esMovil = useEsMovil();
-  const [fechaBase, setFechaBase] = useState(() => new Date());
+  // El día que se está viendo, anclado al mediodía de Guadalajara
+  const [fechaBase, setFechaBase] = useState(() => anclaDia(claveDia(new Date())));
   // Cada respuesta guarda a qué consulta pertenece: así "cargando" se deduce
   // en vez de encenderse y apagarse a mano dentro del efecto
   const [datos, setDatos] = useState({ clave: null, citas: [], error: null });
@@ -204,7 +206,7 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
   useEffect(() => {
     let vigente = true;
     const desde = claveSemana;
-    const hasta = claveDia(sumarDias(new Date(`${claveSemana}T12:00:00`), 6));
+    const hasta = claveDia(sumarDias(anclaDia(claveSemana), 6));
     api.get('/citas/rango', { params: { desde, hasta } })
       .then((res) => {
         if (vigente) setDatos({ clave: claveConsulta, citas: res.data.citas || [], error: null });
@@ -253,7 +255,7 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
   // que abre tarde no debe obligar a recorrer horas vacías de otro.
   const { horaInicio, horaFin } = useMemo(() => {
     if (!esMovil) return rangoVisible(horarios, citas);
-    const delDia = horarioPorDia[fechaBase.getDay()];
+    const delDia = horarioPorDia[diaSemanaDe(fechaBase)];
     return rangoVisible(delDia ? [delDia] : [], citasPorDia[claveDia(fechaBase)] || []);
   }, [esMovil, horarios, citas, horarioPorDia, citasPorDia, fechaBase]);
   const horas = Array.from({ length: horaFin - horaInicio }, (_, i) => horaInicio + i);
@@ -282,12 +284,7 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) mover(dx < 0 ? 1 : -1);
   };
 
-  const fechaEnMinuto = (dia, min) => {
-    const f = new Date(dia);
-    f.setHours(0, 0, 0, 0);
-    f.setMinutes(min);
-    return f;
-  };
+  const fechaEnMinuto = (dia, min) => fechaEnMinutos(dia, min);
 
   const alClicHueco = (e, dia) => {
     const caja = e.currentTarget.getBoundingClientRect();
@@ -307,18 +304,18 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
   };
 
   const titulo = esMovil
-    ? `${NOMBRES_MES[fechaBase.getMonth()]} ${fechaBase.getFullYear()}`
+    ? `${NOMBRES_MES[mesDe(fechaBase)]} ${anioDe(fechaBase)}`
     : (() => {
         const fin = sumarDias(lunes, 6);
-        const mesIni = NOMBRES_MES[lunes.getMonth()];
-        return lunes.getMonth() === fin.getMonth()
-          ? `${mesIni} ${lunes.getFullYear()}`
-          : `${mesIni.slice(0, 3)} – ${NOMBRES_MES[fin.getMonth()].slice(0, 3)} ${fin.getFullYear()}`;
+        const mesIni = NOMBRES_MES[mesDe(lunes)];
+        return mesDe(lunes) === mesDe(fin)
+          ? `${mesIni} ${anioDe(lunes)}`
+          : `${mesIni.slice(0, 3)} – ${NOMBRES_MES[mesDe(fin)].slice(0, 3)} ${anioDe(fin)}`;
       })();
 
   const subtitulo = esMovil
-    ? `${NOMBRES_DIA[fechaBase.getDay()]} ${fechaBase.getDate()}`
-    : `${lunes.getDate()} – ${sumarDias(lunes, 6).getDate()} de ${NOMBRES_MES[sumarDias(lunes, 6).getMonth()].toLowerCase()}`;
+    ? `${NOMBRES_DIA[diaSemanaDe(fechaBase)]} ${numeroDia(fechaBase)}`
+    : `${numeroDia(lunes)} – ${numeroDia(sumarDias(lunes, 6))} de ${NOMBRES_MES[mesDe(sumarDias(lunes, 6))].toLowerCase()}`;
 
   const cerrarFicha = useCallback(() => setFicha(null), []);
 
@@ -362,14 +359,14 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
               <button
                 key={claveDia(d)}
                 onClick={() => setFechaBase(d)}
-                aria-label={`${NOMBRES_DIA[d.getDay()]} ${d.getDate()}, ${total} citas`}
+                aria-label={`${NOMBRES_DIA[diaSemanaDe(d)]} ${numeroDia(d)}, ${total} citas`}
                 aria-pressed={activo}
                 className={`flex flex-col items-center py-1.5 rounded-xl transition ${
                   activo ? 'bg-negro-barber text-white' : 'text-gray-500'
                 }`}
               >
-                <span className="text-[10px] font-bold uppercase">{NOMBRES_DIA_CORTO[d.getDay()]}</span>
-                <span className={`text-base font-black ${hoy && !activo ? 'text-dorado' : ''}`}>{d.getDate()}</span>
+                <span className="text-[10px] font-bold uppercase">{NOMBRES_DIA_CORTO[diaSemanaDe(d)]}</span>
+                <span className={`text-base font-black ${hoy && !activo ? 'text-dorado' : ''}`}>{numeroDia(d)}</span>
                 <span className={`h-1.5 w-1.5 rounded-full mt-0.5 ${total ? (activo ? 'bg-dorado' : 'bg-dorado/70') : 'bg-transparent'}`} />
               </button>
             );
@@ -386,7 +383,7 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
             </p>
           );
         }
-        if (horarioPorDia[fechaBase.getDay()]?.abierto === false) {
+        if (horarioPorDia[diaSemanaDe(fechaBase)]?.abierto === false) {
           return (
             <p className="px-4 py-2.5 bg-red-50 text-red-600 text-xs font-black uppercase tracking-widest text-center border-b border-red-100">
               La barbería no abre este día
@@ -430,17 +427,17 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
             {!esMovil && <div className="sticky top-0 left-0 z-20 bg-white border-b border-gray-100" />}
             {!esMovil && dias.map((d) => {
               const hoy = mismoDia(d, ahora);
-              const h = horarioPorDia[d.getDay()];
+              const h = horarioPorDia[diaSemanaDe(d)];
               const cierre = cierreDelDia(cierres, claveDia(d));
               return (
                 <div key={`cab-${claveDia(d)}`} className="sticky top-0 z-10 bg-white border-b border-l border-gray-100 px-2 py-3 text-center">
                   <p className={`text-[10px] font-black uppercase tracking-widest ${hoy ? 'text-dorado' : 'text-gray-400'}`}>
-                    {NOMBRES_DIA_CORTO[d.getDay()]}
+                    {NOMBRES_DIA_CORTO[diaSemanaDe(d)]}
                   </p>
                   <p className={`mt-0.5 text-lg font-black leading-none inline-flex items-center justify-center w-9 h-9 rounded-full ${
                     hoy ? 'bg-dorado text-negro-barber' : 'text-negro-barber'
                   }`}>
-                    {d.getDate()}
+                    {numeroDia(d)}
                   </p>
                   {cierre ? (
                     <p className="text-[9px] font-black uppercase tracking-widest text-dorado-hover mt-1 truncate" title={cierre.motivo || 'Cerrado'}>
@@ -467,7 +464,7 @@ function CalendarioAgenda({ horarios, cierres = [], version = 0, onNuevaCita, on
             {/* Columnas de día */}
             {dias.map((d) => {
               const k = claveDia(d);
-              const h = horarioPorDia[d.getDay()];
+              const h = horarioPorDia[diaSemanaDe(d)];
               const cerrado = (h && !h.abierto) || Boolean(cierreDelDia(cierres, k));
               const apertura = h ? hhmmAMinutos(h.apertura) : horaInicio * 60;
               const cierre = h ? hhmmAMinutos(h.cierre) : horaFin * 60;

@@ -6,7 +6,7 @@ import api from '../../api';
 import SelectorCliente from '../SelectorCliente';
 import {
   formatoHora12, etiquetaDuracion, claveDia, hhmmAMinutos,
-  NOMBRES_DIA, NOMBRES_MES,
+  NOMBRES_DIA, NOMBRES_MES, diaSemanaDe, numeroDia, mesDe, minutosDelDia, fechaEnMinutos,
 } from '../../utils/tiempo';
 import { buscarChoque, PASO_MINUTOS } from './disposicion';
 
@@ -108,10 +108,10 @@ function PanelCita({ modo = 'crear', fechaInicial, cita, servicios, usuarios, ho
 
   // Aviso si la cita cae fuera del horario de ese día
   const fueraDeHorario = useMemo(() => {
-    const h = (horarios || []).find((x) => x.diaSemana === fecha.getDay());
+    const h = (horarios || []).find((x) => x.diaSemana === diaSemanaDe(fecha));
     if (!h) return false;
     if (!h.abierto) return 'Ese día la barbería está cerrada.';
-    const ini = fecha.getHours() * 60 + fecha.getMinutes();
+    const ini = minutosDelDia(fecha);
     if (ini < hhmmAMinutos(h.apertura) || ini + duracion > hhmmAMinutos(h.cierre)) {
       return `Fuera del horario de ese día (${formatoHora12(h.apertura)} – ${formatoHora12(h.cierre)}).`;
     }
@@ -123,19 +123,13 @@ function PanelCita({ modo = 'crear', fechaInicial, cita, servicios, usuarios, ho
   const clienteListo = moviendo || (esInvitado ? nombreInvitado.trim().length > 1 : Boolean(clienteId));
   const listo = Boolean(servicio) && clienteListo && !guardando;
 
+  // Se conserva la hora y sólo se cambia el día, siempre en hora de Guadalajara
   const cambiarDia = (valor) => {
     if (!valor) return;
-    const [a, m, d] = valor.split('-').map(Number);
-    const nueva = new Date(fecha);
-    nueva.setFullYear(a, m - 1, d);
-    setFecha(nueva);
+    setFecha(fechaEnMinutos(valor, minutosDelDia(fecha)));
   };
 
-  const cambiarHora = (min) => {
-    const nueva = new Date(fecha);
-    nueva.setHours(Math.floor(min / 60), min % 60, 0, 0);
-    setFecha(nueva);
-  };
+  const cambiarHora = (min) => setFecha(fechaEnMinutos(fecha, min));
 
   const guardar = async () => {
     if (!listo) return;
@@ -325,7 +319,7 @@ function PanelCita({ modo = 'crear', fechaInicial, cita, servicios, usuarios, ho
                   <label htmlFor="cita-hora" className="text-[10px] font-black uppercase tracking-widest text-gray-400">Hora</label>
                   <select
                     id="cita-hora"
-                    value={fecha.getHours() * 60 + fecha.getMinutes()}
+                    value={minutosDelDia(fecha)}
                     onChange={(e) => cambiarHora(Number(e.target.value))}
                     className="w-full mt-1 p-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-dorado focus:outline-none font-bold text-sm"
                   >
@@ -339,7 +333,7 @@ function PanelCita({ modo = 'crear', fechaInicial, cita, servicios, usuarios, ho
 
             <div className={editandoHora ? 'mt-3' : ''}>
               <p className="font-black text-negro-barber">
-                {NOMBRES_DIA[fecha.getDay()]} {fecha.getDate()} de {NOMBRES_MES[fecha.getMonth()].toLowerCase()}
+                {NOMBRES_DIA[diaSemanaDe(fecha)]} {numeroDia(fecha)} de {NOMBRES_MES[mesDe(fecha)].toLowerCase()}
               </p>
               <p className="text-sm font-bold text-gray-500 mt-0.5">
                 {formatoHora12(fecha)} – {formatoHora12(fin)}

@@ -13,7 +13,7 @@ import { io } from 'socket.io-client';
 import { useListaPaginada } from '../hooks/useListaPaginada';
 import { ControlesLista, Paginacion, EstadoLista } from '../components/ControlesLista';
 import SelectorCliente from '../components/SelectorCliente';
-import { DURACIONES, etiquetaDuracion, formatoHora12 } from '../utils/tiempo';
+import { DURACIONES, etiquetaDuracion, formatoHora12, minutosDelDia, fechaEnMinutos, diaSemanaDe } from '../utils/tiempo';
 import { enlaceWhatsApp, tieneWhatsApp } from '../utils/whatsapp';
 import CalendarioAgenda from '../components/calendario/CalendarioAgenda';
 import PanelCita from '../components/calendario/PanelCita';
@@ -317,11 +317,10 @@ function BarberDashboard() {
   };
 
   // Siguiente cuarto de hora libre a partir de ahora
+  // Siguiente cuarto de hora, contado en hora de Guadalajara
   const siguienteHueco = () => {
-    const f = new Date();
-    f.setSeconds(0, 0);
-    f.setMinutes(Math.ceil((f.getMinutes() + 1) / 15) * 15);
-    return f;
+    const ahora = new Date();
+    return fechaEnMinutos(ahora, Math.ceil((minutosDelDia(ahora) + 1) / 15) * 15);
   };
 
   const abrirPanelCita = (config) => {
@@ -388,7 +387,7 @@ function BarberDashboard() {
     const nombresDias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const mapaDias = Array(7).fill(0).map(() => ({ totalCortes: 0, fechasUnicas: new Set() }));
     citas.forEach(c => {
-      const diaSemana = new Date(c.fechaHora).getDay();
+      const diaSemana = diaSemanaDe(c.fechaHora);
       mapaDias[diaSemana].totalCortes += 1;
       mapaDias[diaSemana].fechasUnicas.add(new Date(c.fechaHora).toDateString());
     });
