@@ -669,6 +669,7 @@ function BarberDashboard() {
                           { valor: 'inactivos', texto: 'Inactivos' },
                           { valor: 'nuevos', texto: 'Nuevos' },
                           { valor: 'bloqueados', texto: 'Bloqueados' },
+                          { valor: 'correo', texto: 'Problemas de correo' },
                         ],
                       },
                       {
@@ -720,6 +721,11 @@ function BarberDashboard() {
                                     <div>
                                       <p className={`font-bold text-sm ${c.activo === false ? 'text-gray-400 line-through' : 'text-negro-barber'}`}>{c.nombre}</p>
                                       <p className="text-[10px] text-gray-400 hidden sm:block">{c.email}</p>
+                                      {['rechazado', 'error'].includes(c.emailEstado) && (
+                                        <p className="text-xs font-bold text-red-700">
+                                          {c.emailEstado === 'rechazado' ? 'Dirección rechazada' : 'Falló el envío'}
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
                                 </td>

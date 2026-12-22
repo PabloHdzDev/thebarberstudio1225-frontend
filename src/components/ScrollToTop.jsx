@@ -2,12 +2,17 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
   useEffect(() => {
-    // Cada vez que la ruta cambie, mandamos el scroll al inicio (0, 0)
+    // Respetar enlaces directos como /#servicios en los recordatorios.
+    const destino = hash && document.getElementById(hash.slice(1));
+    if (destino) {
+      destino.scrollIntoView();
+      return;
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
 
   return null;
 }
